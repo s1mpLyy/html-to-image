@@ -87,7 +87,7 @@ summary{cursor:pointer;font-weight:600;min-height:32px}
     <p class="small">Sample templates included. Write markup for the body; <code>&lt;style&gt;</code> and font <code>&lt;link&gt;</code> tags work too. Built-in font: <code>'IBM Plex Sans Arabic'</code>.</p>
     <details>
       <summary>Fonts &amp; images</summary>
-      <p class="small">This page can't load remote images, and may not be able to embed Google Fonts in the export. Upload them here instead.</p>
+      <p class="small" id="assetNote">This page can't load remote images, and may not be able to embed Google Fonts in the export. Upload them here instead.</p>
       <div class="ups">
         <label class="file">Add font<input type="file" id="fontIn" accept=".woff2,.woff,.ttf,.otf" multiple></label>
         <label class="file">Add image<input type="file" id="imgIn" accept="image/*" multiple></label>
@@ -400,7 +400,7 @@ $('cp').addEventListener('click',async()=>{
 if(!S.html){const t=TEMPLATES[0];S.html=t.html;S.tw=t.tw;S.tpl=t.id}
 syncUI();
 loadBase().then(render);
-if(!IN_CLAUDE) $('dl').hidden=false;
+if(!IN_CLAUDE){$('dl').hidden=false;$('assetNote').textContent='Images and fonts from other sites only embed if their server allows it (CORS). Upload them here to be safe.'}
 else {
   claude.use('downloads').then(d=>{downloads=d;$('dl').hidden=!d;if(d&&!$('out').hidden)$('hint').textContent=''}).catch(()=>{});
 }
