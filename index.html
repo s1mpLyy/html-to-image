@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>HTML to Image</title>
-<meta name="claude:search" content="A browser tool that turns HTML into an image. Paste or write HTML (optionally with Tailwind), preview it at real pixel size, pick a size preset like Open Graph, square or story, and export a retina PNG, JPEG or WebP. Supports Arabic and right-to-left text, uploaded fonts and images. Similar to an HTML screenshot or OG image generator.">
+<meta name="claude:search" content="A browser tool that turns HTML or a web page URL into an image. Paste HTML (optionally with Tailwind) or capture a URL, preview it at real pixel size, pick a size preset like Open Graph, square or story, and export a retina PNG, JPEG or WebP. Supports Arabic and right-to-left text, uploaded fonts and images. Similar to an HTML screenshot or OG image generator.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;600;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
@@ -32,7 +32,7 @@ button,select,input{font:inherit;color:inherit}
 </style>
 <header class="band top">
   <h1>HTML to image</h1>
-  <p>Paste HTML, check it at real size, then export a sharp PNG, JPEG or WebP.</p>
+  <p>Paste HTML or enter a URL, then export a sharp PNG, JPEG or WebP.</p>
 </header>
 
 <style>
@@ -43,6 +43,12 @@ button,select,input{font:inherit;color:inherit}
 label{font-size:14px;color:var(--mut);display:flex;align-items:center;gap:8px}
 select,input[type=number]{min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:9px;background:var(--code);font-size:16px}
 input[type=number]{width:96px;font-variant-numeric:tabular-nums}
+.stackv{display:flex;flex-direction:column;gap:12px}
+.field{flex-direction:column;align-items:stretch;gap:6px;color:var(--ink);font-weight:600}
+.field .small{font-weight:400}
+.field input,.field textarea{min-height:44px;padding:10px 12px;border:1px solid var(--line);border-radius:9px;background:var(--code);font:16px "JetBrains Mono",ui-monospace,monospace;width:100%;color:var(--ink)}
+.field textarea{min-height:0;resize:vertical;font-size:14px;white-space:pre}
+.stagemsg{margin:0;max-width:34ch;text-align:center;color:var(--mut);background:var(--card);padding:14px 18px;border-radius:10px}
 .chk{cursor:pointer;min-height:44px}.chk input{width:20px;height:20px;accent-color:var(--teal)}
 textarea{width:100%;min-height:clamp(320px,58vh,680px);resize:vertical;border:1px solid var(--line);border-radius:10px;background:var(--code);color:var(--ink);font:14px/1.6 "JetBrains Mono",ui-monospace,monospace;padding:14px;tab-size:2;white-space:pre;overflow:auto}
 details{border-top:1px solid var(--line);padding-top:10px}
@@ -76,7 +82,9 @@ summary{cursor:pointer;font-weight:600;min-height:32px}
 .warn:empty{display:none}
 </style>
 <main class="band work">
-  <section class="pane edit" aria-label="HTML source">
+  <section class="pane edit" aria-label="Source">
+    <div class="bar"><span class="seg" id="mode" role="group" aria-label="Source"><button data-v="html">HTML</button><button data-v="url">URL</button></span></div>
+    <div id="htmlMode" class="stackv">
     <div class="bar">
       <label>Template
         <select id="tpl"></select>
@@ -94,6 +102,23 @@ summary{cursor:pointer;font-weight:600;min-height:32px}
       </div>
       <ul class="chips" id="assetList"></ul>
     </details>
+    </div>
+    <div id="urlMode" class="stackv" hidden>
+      <label class="field">Page URL<input type="url" id="url" placeholder="https://example.com" inputmode="url" autocomplete="url" spellcheck="false"></label>
+      <div class="bar">
+        <label class="chk"><input type="checkbox" id="full"> Full page</label>
+        <label>Wait for <select id="wait"><option value="networkidle2">Network almost idle</option><option value="networkidle0">Network idle</option><option value="load">Page load</option><option value="domcontentloaded">DOM ready</option></select></label>
+      </div>
+      <label class="field">Hide elements <span class="small">CSS selectors, one per line, such as cookie banners or chat widgets</span><textarea id="hide" rows="3" spellcheck="false" placeholder="#cookie-banner&#10;.chat-widget"></textarea></label>
+      <p class="small">A real Chrome on Cloudflare loads the page, so JavaScript, web fonts and images all render. W and H set the browser window size.</p>
+      <details id="svc">
+        <summary>Screenshot service</summary>
+        <p class="small">URL capture uses your own Cloudflare Worker. See <code>worker/</code> in the repo for the one-time setup.</p>
+        <label class="field">Service URL<input type="url" id="ep" placeholder="https://html-to-image-shot.you.workers.dev" spellcheck="false"></label>
+        <label class="field">Access key (optional)<input type="password" id="key" autocomplete="off"></label>
+      </details>
+      <p class="warn" id="urlNote"></p>
+    </div>
   </section>
 
   <section class="pane view" aria-label="Preview and export">
@@ -109,14 +134,14 @@ summary{cursor:pointer;font-weight:600;min-height:32px}
       <label id="qWrap">Quality <input type="number" id="q" min="10" max="100" step="5"></label>
       <label class="chk"><input type="checkbox" id="bgw"> White background</label>
     </div>
-    <div class="stage" id="stage"><div class="fit" id="fit"><iframe id="frame" title="Live preview"></iframe></div><span class="dim" id="dim"></span></div>
+    <div class="stage" id="stage"><p class="stagemsg" id="stageMsg" hidden></p><div class="fit" id="fit"><iframe id="frame" title="Live preview"></iframe></div><span class="dim" id="dim"></span></div>
     <div class="go">
       <button class="primary" id="exp">Export image</button>
       <span id="status" role="status">Loading preview…</span>
     </div>
     <div class="out" id="out" hidden>
       <img id="res" alt="Exported image">
-      <div class="meta">
+      <div class="meta" id="meta">
         <span id="info"></span>
         <button class="ghost" id="dl" hidden>Download</button>
         <button class="ghost" id="cp">Copy image</button>
@@ -132,7 +157,7 @@ summary{cursor:pointer;font-weight:600;min-height:32px}
 const $=id=>document.getElementById(id);
 const TW='https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.1.13/dist/index.global.js';
 const H2I='https://cdn.jsdelivr.net/npm/html-to-image@1.11.13/dist/html-to-image.js';
-const PRESETS=[['og','Open Graph',1200,630],['x','X / Twitter',1600,900],['sq','Square post',1080,1080],['pt','Portrait post',1080,1350],['st','Story',1080,1920],['custom','Custom']];
+const PRESETS=[['og','Open Graph',1200,630],['x','X / Twitter',1600,900],['sq','Square post',1080,1080],['pt','Portrait post',1080,1350],['st','Story',1080,1920],['desk','Desktop',1440,900],['lap','Laptop',1280,800],['tab','Tablet',768,1024],['mob','Mobile',390,844],['custom','Custom']];
 const AR='U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC';
 const LA='U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD';
 const TEMPLATES=[
@@ -178,7 +203,7 @@ const TEMPLATES=[
  {id:'blank',name:'Blank',preset:'og',tw:true,html:`<div class="w-full h-full grid place-items-center bg-white text-5xl font-bold">Hello</div>`}
 ];
 
-const S={html:'',tw:true,preset:'og',w:1200,h:630,auto:false,scale:2,fmt:'png',q:92,bgw:false,tpl:'og'};
+const S={html:'',tw:true,preset:'og',w:1200,h:630,auto:false,scale:2,fmt:'png',q:92,bgw:false,tpl:'og',mode:'html',url:'',full:false,wait:'networkidle2',hide:'',ep:'',key:''};
 try{Object.assign(S,JSON.parse(localStorage.getItem('h2i:v1')||'{}'))}catch(e){}
 const save=()=>{try{localStorage.setItem('h2i:v1',JSON.stringify(S))}catch(e){}};
 
@@ -233,7 +258,7 @@ function neutralize(d){
 }
 function render(){
   const id=++buildId;
-  $('status').textContent='Updating preview…';
+  if(S.mode!=='url') $('status').textContent='Updating preview…';
   frameReady=new Promise(res=>{
     frame.onload=async()=>{
       const d=frame.contentDocument;
@@ -241,7 +266,7 @@ function render(){
       if(id!==buildId)return res();
       if(S.auto){S.h=Math.max(16,Math.ceil(d.body.scrollHeight));$('h').value=S.h}
       const remote=neutralize(d);
-      fit(); $('status').textContent=remote?`Preview ready · ${remote} web image${remote>1?"s":""} replaced with placeholders, upload under Fonts & images`:'Preview ready'; res();
+      fit(); if(S.mode!=='url') $('status').textContent=remote?`Preview ready · ${remote} web image${remote>1?"s":""} replaced with placeholders, upload under Fonts & images`:'Preview ready'; res();
     };
   });
   frame.srcdoc=buildDoc();
@@ -275,13 +300,22 @@ function seg(el,key){
   el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S[key]=key==='scale'?+b.dataset.v:b.dataset.v;paint();syncUI();save()});
   return paint;
 }
-const paintScale=seg($('scale'),'scale'), paintFmt=seg($('fmt'),'fmt');
+const paintScale=seg($('scale'),'scale'), paintFmt=seg($('fmt'),'fmt'), paintMode=seg($('mode'),'mode');
 function syncUI(){
   $('code').value!==S.html&&($('code').value=S.html);
   $('tpl').value=S.tpl; $('tw').checked=S.tw; $('preset').value=S.preset;
   $('w').value=S.w; $('h').value=S.h; $('h').disabled=S.auto; $('auto').checked=S.auto;
   $('q').value=S.q; $('qWrap').hidden=S.fmt==='png'; $('bgw').checked=S.bgw||S.fmt==='jpeg'; $('bgw').disabled=S.fmt==='jpeg';
-  paintScale(); paintFmt();
+  paintScale(); paintFmt(); paintMode();
+  const url=S.mode==='url';
+  $('htmlMode').hidden=url; $('urlMode').hidden=!url;
+  $('auto').closest('label').hidden=url; $('h').disabled=S.auto&&!url;
+  $('fit').hidden=url; $('dim').hidden=url; $('stageMsg').hidden=!url;
+  $('stageMsg').textContent=`Browser window ${S.w} × ${S.h}${S.full?', full page':''}. The screenshot appears below after capture.`;
+  $('exp').textContent=url?'Capture URL':'Export image';
+  for(const k of ['url','hide','ep','key']) if($(k).value!==S[k]) $(k).value=S[k];
+  $('full').checked=S.full; $('wait').value=S.wait;
+  $('urlNote').textContent=IN_CLAUDE?'URL capture can’t run inside Claude, because this page isn’t allowed to call other servers. Use the hosted version at s1mplyy.github.io/html-to-image':'';
 }
 $('tpl').addEventListener('change',e=>applyTemplate(e.target.value));
 $('code').addEventListener('input',e=>{S.html=e.target.value;later()});
@@ -298,6 +332,11 @@ for(const k of ['w','h']) $(k).addEventListener('change',e=>{
 $('auto').addEventListener('change',e=>{S.auto=e.target.checked;if(S.auto)S.preset='custom';syncUI();save();render()});
 $('q').addEventListener('change',e=>{S.q=Math.min(100,Math.max(10,+e.target.value||92));syncUI();save()});
 $('bgw').addEventListener('change',e=>{S.bgw=e.target.checked;save()});
+for(const k of ['url','hide','ep','key']) $(k).addEventListener('input',e=>{S[k]=e.target.value;save()});
+$('mode').addEventListener('click',()=>{$('status').textContent=S.mode==='url'?'':'Preview ready'});
+$('url').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();exportImage()}});
+$('full').addEventListener('change',e=>{S.full=e.target.checked;syncUI();save()});
+$('wait').addEventListener('change',e=>{S.wait=e.target.value;save()});
 
 // ---------- uploads ----------
 const fmtOf=n=>({woff2:'woff2',woff:'woff',ttf:'truetype',otf:'opentype'})[n.split('.').pop().toLowerCase()]||'woff2';
@@ -331,10 +370,55 @@ const errText=err=>{
   if(err&&err.message) return err.message;
   return 'The browser couldn’t draw this HTML. Usually an image, video or background points to a web address this page can’t load. Upload it under Fonts & images and use src="asset:name".';
 };
+function showResult(blob,canvas,base,warnings){
+  lastCanvas=canvas; lastBlob=blob;
+  if(lastURL) URL.revokeObjectURL(lastURL);
+  lastURL=URL.createObjectURL(blob); $('res').src=lastURL;
+  const ext=(blob.type.split('/')[1]||'png').replace('jpeg','jpg');
+  $('info').textContent=`${canvas.width} × ${canvas.height} · ${ext.toUpperCase()} · ${(blob.size/1024).toFixed(blob.size<102400?1:0)} KB`;
+  $('res').dataset.name=`${base}.${ext}`;
+  $('warn').textContent=warnings.join(' ');
+  $('hint').textContent=(downloads||!IN_CLAUDE)?'':'Right-click the image (or long-press on a phone) to save it.';
+  $('res').hidden=false; $('meta').hidden=false;
+  $('out').hidden=false; $('status').textContent='Done';
+}
+async function captureURL(){
+  if(IN_CLAUDE) throw new Error('URL capture can’t run inside Claude. Use the hosted version at s1mplyy.github.io/html-to-image');
+  const ep=(S.ep||'').trim().replace(/\/+$/,'');
+  if(!ep){$('svc').open=true;throw new Error('Add your screenshot service URL first, under “Screenshot service”.')}
+  let u=(S.url||'').trim();
+  if(!u){$('url').focus();throw new Error('Enter a page URL.')}
+  if(!/^https?:\/\//i.test(u)) u='https://'+u;
+  const ctl=new AbortController(), t=setTimeout(()=>ctl.abort(),75000);
+  let res;
+  try{
+    res=await fetch(ep+'/screenshot',{method:'POST',signal:ctl.signal,
+      headers:{'Content-Type':'application/json',...(S.key?{'X-Access-Key':S.key}:{})},
+      body:JSON.stringify({url:u,width:S.w,height:S.h,scale:S.scale,fullPage:S.full,format:S.fmt,quality:S.q,waitUntil:S.wait,hide:S.hide})});
+  }catch(err){
+    throw new Error(err.name==='AbortError'?'The capture took too long. Try “Page load” or turn off Full page.':'Couldn’t reach the screenshot service. Check the service URL, and that this site’s address is in ALLOWED_ORIGINS.');
+  }finally{clearTimeout(t)}
+  if(!res.ok){
+    let m=''; try{m=(await res.json()).error||''}catch(e){}
+    const ra=res.headers.get('Retry-After');
+    throw new Error((m||`The screenshot service returned ${res.status}.`)+(ra?` Try again in ${ra} s.`:''));
+  }
+  const blob=await res.blob();
+  const bmp=await createImageBitmap(blob);
+  const c=document.createElement('canvas'); c.width=bmp.width; c.height=bmp.height; c.getContext('2d').drawImage(bmp,0,0);
+  let host='page'; try{host=new URL(u).hostname.replace(/^www\./,'').replace(/[^\w.-]/g,'_')}catch(e){}
+  return {blob,canvas:c,name:`${host}-${S.w}x${S.full?'full':S.h}@${S.scale}x`};
+}
 async function exportImage(){
   const btn=$('exp'); if(btn.disabled) return;
   btn.disabled=true; $('status').textContent='Rendering…'; $('warn').textContent='';
   try{
+    if(S.mode==='url'){
+      $('status').textContent='Capturing… a real browser is loading the page';
+      const r=await captureURL();
+      showResult(r.blob,r.canvas,r.name,[]);
+      return;
+    }
     await frameReady;
     const w=frame.contentWindow, d=frame.contentDocument;
     for(let i=0;i<40&&!w.htmlToImage;i++) await wait(100);
@@ -354,12 +438,6 @@ async function exportImage(){
     const canvas=await w.htmlToImage.toCanvas(d.body,opts);
     let blob=await new Promise(r=>canvas.toBlob(r,MIME[S.fmt],S.q/100));
     if(!blob) throw new Error('The browser could not encode the image. Try a smaller size or scale.');
-    lastCanvas=canvas; lastBlob=blob;
-    if(lastURL) URL.revokeObjectURL(lastURL);
-    lastURL=URL.createObjectURL(blob); $('res').src=lastURL;
-    const ext=blob.type.split('/')[1].replace('jpeg','jpg');
-    $('info').textContent=`${canvas.width} × ${canvas.height} · ${ext.toUpperCase()} · ${(blob.size/1024).toFixed(blob.size<102400?1:0)} KB`;
-    $('res').dataset.name=`image-${S.w}x${H}@${S.scale}x.${ext}`;
     const w2=[];
     if(S.fmt==='webp'&&blob.type!=='image/webp') w2.push('This browser can’t encode WebP, so the image was saved as PNG.');
     const rel=notes.filter(n=>n.startsWith('rel:')).map(n=>n.slice(4));
@@ -367,11 +445,9 @@ async function exportImage(){
     const hosts=notes.filter(n=>n!=='img'&&!n.startsWith('rel:'));
     if(hosts.length) w2.push(`Fonts from ${[...new Set(hosts)].join(', ')} couldn’t be embedded here, so the export may use a fallback font. Upload the font file under Fonts & images.`);
     if(IN_CLAUDE&&notes.includes('img')) w2.push('Images from web addresses can’t load on this page, so they were left blank. Upload them under Fonts & images and use src="asset:name".');
-    $('warn').textContent=w2.join(' ');
-    $('hint').textContent=(downloads||!IN_CLAUDE)?'':'Right-click the image (or long-press on a phone) to save it.';
-    $('out').hidden=false; $('status').textContent='Done';
+    showResult(blob,canvas,`image-${S.w}x${H}@${S.scale}x`,w2);
   }catch(err){
-    $('status').textContent='Export failed'; $('out').hidden=false; $('warn').textContent=errText(err);console.error(err);
+    $('status').textContent=S.mode==='url'?'Capture failed':'Export failed'; if(!lastBlob){$('res').hidden=true;$('meta').hidden=true} $('out').hidden=false; $('warn').textContent=errText(err);console.error(err);
   }finally{btn.disabled=false}
 }
 $('exp').addEventListener('click',exportImage);

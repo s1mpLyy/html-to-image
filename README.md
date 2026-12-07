@@ -1,11 +1,15 @@
 # HTML to Image
 
-A small browser tool that turns HTML into an image. You paste HTML (Tailwind or plain CSS), see it at its real pixel size, and export a sharp PNG, JPEG or WebP.
+A small browser tool that turns HTML, or any web page, into an image. You paste HTML (Tailwind or plain CSS) or enter a URL, and export a sharp PNG, JPEG or WebP.
 
-It's one static page with no build step and no backend. Rendering happens in the browser with [html-to-image](https://github.com/bubkoo/html-to-image).
+**Live:** https://s1mplyy.github.io/html-to-image/
+
+- **HTML mode** is one static page with no build step and no backend. Rendering happens in the browser with [html-to-image](https://github.com/bubkoo/html-to-image).
+- **URL mode** sends the URL to a small Cloudflare Worker that loads the page in a real headless Chrome ([Browser Run](https://developers.cloudflare.com/browser-run/)) and returns the screenshot. See [`worker/`](worker/) for the one-time deploy.
 
 ## Features
 
+- **URL capture**: full page or a set window size, with device presets (desktop, laptop, tablet, mobile), a choice of what to wait for, and CSS selectors to hide things like cookie banners
 - **Live preview at real size**, scaled to fit, on a checkered background that shows transparency
 - **Size presets:** Open Graph 1200×630, X/Twitter 1600×900, square 1080×1080, portrait 1080×1350 and story 1080×1920, plus custom sizes and auto height
 - **Export:** PNG, JPEG or WebP at 1×, 2× or 3×, with adjustable quality and an optional white background
@@ -42,7 +46,7 @@ It also works as-is on GitHub Pages, Cloudflare Pages or any static host.
 - **Relative stylesheets** (`href="/_nuxt/style.css"`) from a saved page won't exist here. Paste their CSS into a `<style>` tag.
 - Very large pages, with thousands of elements, work but are slow, because every element's computed style is inlined.
 - Safari can't encode WebP, so it falls back to PNG.
-- For a pixel-perfect capture of a live URL, use a headless browser such as Playwright or Puppeteer.
+- To capture a live site, use URL mode, which uses a real browser.
 
 ## Running inside Claude
 

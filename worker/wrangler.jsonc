@@ -1,0 +1,15 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "html-to-image-shot",
+  "main": "src/index.js",
+  // quickAction() needs a compatibility date of 2026-03-24 or later
+  "compatibility_date": "2026-11-01",
+  "browser": {
+    "binding": "BROWSER"
+  },
+  "vars": {
+    // Comma-separated browser origins allowed to call this service (localhost is always allowed)
+    "ALLOWED_ORIGINS": "https://s1mplyy.github.io"
+  }
+  // Optional: require a key. Run `npx wrangler secret put ACCESS_KEY` and enter the same key in the tool.
+}
