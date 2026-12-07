@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HTML to Image</title>
+<meta name="claude:search" content="A browser tool that turns HTML into an image. Paste or write HTML (optionally with Tailwind), preview it at real pixel size, pick a size preset like Open Graph, square or story, and export a retina PNG, JPEG or WebP. Supports Arabic and right-to-left text, uploaded fonts and images. Similar to an HTML screenshot or OG image generator.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;600;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a precise workshop tool, quiet chrome, the canvas is the hero
+   IDEA: a print proofing table — the page sits on a checkered proof board at true scale
+   PICTURE: the live preview on the board, beside the source it's set from
+   COLOUR and TYPE: pale pink ground, ink, teal for action, claret for warnings; Libre Franklin + JetBrains Mono for code
+   LAYOUT: editor left, proof board right, stacked under 900px; export result directly under the board */
+:root{color-scheme:light dark;--bg:light-dark(#ffe3dc,#1c1512);--ink:light-dark(#1a1817,#f4e9e4);--mut:light-dark(#6b5d58,#b3a39c);--card:light-dark(#fff6f3,#271e1a);--line:light-dark(#e9c7bd,#3d2f29);--teal:light-dark(#0d7680,#3fb6bf);--cla:light-dark(#990f3d,#ff7a9c);--code:light-dark(#fffdfc,#14100d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Libre Franklin",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
+button,select,input{font:inherit;color:inherit}
+[hidden]{display:none!important}
+:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 20px;padding-bottom:0}
+.top h1{font-size:clamp(32px,4vw,44px);font-weight:800;line-height:1.05;margin:0;letter-spacing:-.02em}
+.top p{margin:0;color:var(--mut);max-width:60ch}
+</style>
+<header class="band top">
+  <h1>HTML to image</h1>
+  <p>Paste HTML, check it at real size, then export a sharp PNG, JPEG or WebP.</p>
+</header>
+
+<style>
+.work{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:20px;max-width:1500px;margin:0 auto;align-items:start}
+@media(max-width:900px){.work{grid-template-columns:minmax(0,1fr)}.view{order:-1}}
+.pane{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:12px}
+.bar{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center}
+label{font-size:14px;color:var(--mut);display:flex;align-items:center;gap:8px}
+select,input[type=number]{min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:9px;background:var(--code);font-size:16px}
+input[type=number]{width:96px;font-variant-numeric:tabular-nums}
+.chk{cursor:pointer;min-height:44px}.chk input{width:20px;height:20px;accent-color:var(--teal)}
+textarea{width:100%;min-height:clamp(320px,58vh,680px);resize:vertical;border:1px solid var(--line);border-radius:10px;background:var(--code);color:var(--ink);font:14px/1.6 "JetBrains Mono",ui-monospace,monospace;padding:14px;tab-size:2;white-space:pre;overflow:auto}
+details{border-top:1px solid var(--line);padding-top:10px}
+summary{cursor:pointer;font-weight:600;min-height:32px}
+.ups{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0}
+.file{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border:1px dashed var(--teal);border-radius:9px;color:var(--teal);font-weight:600;cursor:pointer}
+.file input{position:absolute;opacity:0;width:1px;height:1px}
+.chips{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;font-size:14px}
+.chips li{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:6px 10px;border-radius:8px;background:var(--code)}
+.chips code{font:13px "JetBrains Mono",monospace;overflow-wrap:anywhere}
+.small{font-size:14px;color:var(--mut);margin:0}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}
+.seg button{min-height:44px;min-width:48px;padding:0 12px;border:0;background:var(--code);cursor:pointer;font-size:15px}
+.seg button+button{border-inline-start:1px solid var(--line)}
+.seg button[aria-pressed=true]{background:var(--teal);color:#fff;font-weight:600}
+.stage{position:relative;border-radius:10px;padding:16px;display:grid;place-items:center;min-height:300px;overflow:hidden;
+  background:repeating-conic-gradient(light-dark(#efe4e0,#2a221e) 0 25%,light-dark(#fbf6f4,#211a17) 0 50%) 0 0/20px 20px}
+.fit{position:relative;box-shadow:0 1px 2px rgba(0,0,0,.12),0 12px 32px -8px rgba(60,20,10,.28)}
+.fit iframe{position:absolute;top:0;left:0;border:0;transform-origin:0 0;background:transparent}
+.dim{position:absolute;inset-inline-end:10px;bottom:8px;font:12px "JetBrains Mono",monospace;color:var(--mut);background:var(--card);padding:2px 8px;border-radius:6px;white-space:nowrap}
+.go{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.primary{min-height:48px;padding:0 26px;border:0;border-radius:10px;background:var(--teal);color:#fff;font-weight:800;font-size:17px;cursor:pointer}
+.primary[disabled]{opacity:.6;cursor:progress}
+.ghost{min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:9px;background:var(--code);cursor:pointer;font-weight:600}
+#status{font-size:14px;color:var(--mut)}
+.out{display:grid;gap:10px;border-top:1px solid var(--line);padding-top:14px}
+.out img{max-width:100%;max-height:520px;justify-self:center;border-radius:6px;background:repeating-conic-gradient(light-dark(#efe4e0,#2a221e) 0 25%,light-dark(#fbf6f4,#211a17) 0 50%) 0 0/16px 16px}
+.meta{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+#info{font:14px "JetBrains Mono",monospace;margin-inline-end:auto;white-space:nowrap}
+.warn{margin:0;padding:10px 12px;border-radius:8px;border-inline-start:3px solid var(--cla);background:color-mix(in srgb,var(--cla) 9%,transparent);font-size:14px}
+.warn:empty{display:none}
+</style>
+<main class="band work">
+  <section class="pane edit" aria-label="HTML source">
+    <div class="bar">
+      <label>Template
+        <select id="tpl"></select>
+      </label>
+      <label class="chk"><input type="checkbox" id="tw"> Tailwind CSS</label>
+    </div>
+    <textarea id="code" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="HTML code"></textarea>
+    <p class="small">Sample templates included. Write markup for the body; <code>&lt;style&gt;</code> and font <code>&lt;link&gt;</code> tags work too. Built-in font: <code>'IBM Plex Sans Arabic'</code>.</p>
+    <details>
+      <summary>Fonts &amp; images</summary>
+      <p class="small">This page can't load remote images, and may not be able to embed Google Fonts in the export. Upload them here instead.</p>
+      <div class="ups">
+        <label class="file">Add font<input type="file" id="fontIn" accept=".woff2,.woff,.ttf,.otf" multiple></label>
+        <label class="file">Add image<input type="file" id="imgIn" accept="image/*" multiple></label>
+      </div>
+      <ul class="chips" id="assetList"></ul>
+    </details>
+  </section>
+
+  <section class="pane view" aria-label="Preview and export">
+    <div class="bar">
+      <label>Size <select id="preset"></select></label>
+      <label>W <input type="number" id="w" min="16" max="4096" step="1"></label>
+      <label>H <input type="number" id="h" min="16" max="8192" step="1"></label>
+      <label class="chk"><input type="checkbox" id="auto"> Auto height</label>
+    </div>
+    <div class="bar">
+      <label>Scale <span class="seg" id="scale"><button data-v="1">1×</button><button data-v="2">2×</button><button data-v="3">3×</button></span></label>
+      <label>Format <span class="seg" id="fmt"><button data-v="png">PNG</button><button data-v="jpeg">JPEG</button><button data-v="webp">WebP</button></span></label>
+      <label id="qWrap">Quality <input type="number" id="q" min="10" max="100" step="5"></label>
+      <label class="chk"><input type="checkbox" id="bgw"> White background</label>
+    </div>
+    <div class="stage" id="stage"><div class="fit" id="fit"><iframe id="frame" title="Live preview"></iframe></div><span class="dim" id="dim"></span></div>
+    <div class="go">
+      <button class="primary" id="exp">Export image</button>
+      <span id="status" role="status">Loading preview…</span>
+    </div>
+    <div class="out" id="out" hidden>
+      <img id="res" alt="Exported image">
+      <div class="meta">
+        <span id="info"></span>
+        <button class="ghost" id="dl" hidden>Download</button>
+        <button class="ghost" id="cp">Copy image</button>
+      </div>
+      <p class="small" id="hint"></p>
+      <p class="warn" id="warn"></p>
+    </div>
+  </section>
+</main>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const TW='https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.1.13/dist/index.global.js';
+const H2I='https://cdn.jsdelivr.net/npm/html-to-image@1.11.13/dist/html-to-image.js';
+const PRESETS=[['og','Open Graph',1200,630],['x','X / Twitter',1600,900],['sq','Square post',1080,1080],['pt','Portrait post',1080,1350],['st','Story',1080,1920],['custom','Custom']];
+const AR='U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC';
+const LA='U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD';
+const TEMPLATES=[
+ {id:'og',name:'Blog card (Tailwind)',preset:'og',tw:true,html:`<div class="w-full h-full bg-slate-900 text-white p-16 flex flex-col justify-between" style="font-family:'IBM Plex Sans Arabic',sans-serif">
+  <div class="flex items-center gap-4 text-slate-400 text-2xl">
+    <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-emerald-300 to-teal-500"></div>
+    Engineering blog
+  </div>
+  <h1 class="text-7xl font-bold leading-[1.08] max-w-4xl">Rendering server-driven UI at the edge</h1>
+  <div class="flex justify-between text-2xl text-slate-400">
+    <span>8 min read</span><span>December 2026</span>
+  </div>
+</div>`},
+ {id:'ar',name:'Arabic sale banner (CSS)',preset:'sq',tw:false,html:`<style>
+  .b{width:100%;height:100%;box-sizing:border-box;padding:90px;direction:rtl;
+     display:flex;flex-direction:column;justify-content:space-between;
+     background:linear-gradient(160deg,#ff5a36,#c2185b);color:#fff;
+     font-family:'IBM Plex Sans Arabic',sans-serif}
+  .tag{align-self:flex-start;background:#fff;color:#c2185b;font-weight:700;
+       font-size:38px;padding:12px 34px;border-radius:999px}
+  h1{font-size:124px;line-height:1.1;margin:0}
+  p{font-size:44px;margin:18px 0 0;opacity:.92}
+  .price{display:flex;align-items:baseline;gap:28px}
+  .now{font-size:112px;font-weight:700}
+  .was{font-size:50px;text-decoration:line-through;opacity:.7}
+</style>
+<div class="b">
+  <span class="tag">خصم ٤٠٪</span>
+  <div>
+    <h1>تخفيضات الشتاء</h1>
+    <p>على كل الأحذية الرياضية حتى نهاية الشهر</p>
+  </div>
+  <div class="price"><span class="now">٤٥٬٠٠٠ د.ع</span><span class="was">٧٥٬٠٠٠</span></div>
+</div>`},
+ {id:'qt',name:'Quote post (Tailwind)',preset:'pt',tw:true,html:`<div class="w-full h-full bg-amber-50 p-24 flex flex-col justify-center gap-12" style="font-family:'IBM Plex Sans Arabic',sans-serif">
+  <div class="text-[180px] leading-none text-amber-500 font-bold">“</div>
+  <p class="text-7xl font-bold text-stone-900 leading-tight">Make it work, make it right, make it fast.</p>
+  <div class="flex items-center gap-5">
+    <div class="w-16 h-1.5 bg-amber-500 rounded-full"></div>
+    <span class="text-3xl text-stone-600">Kent Beck</span>
+  </div>
+</div>`},
+ {id:'blank',name:'Blank',preset:'og',tw:true,html:`<div class="w-full h-full grid place-items-center bg-white text-5xl font-bold">Hello</div>`}
+];
+
+const S={html:'',tw:true,preset:'og',w:1200,h:630,auto:false,scale:2,fmt:'png',q:92,bgw:false,tpl:'og'};
+try{Object.assign(S,JSON.parse(localStorage.getItem('h2i:v1')||'{}'))}catch(e){}
+const save=()=>{try{localStorage.setItem('h2i:v1',JSON.stringify(S))}catch(e){}};
+
+const fonts=[]; const images=[]; let baseFontCSS='';
+let frameReady=Promise.resolve(); let lastBlob=null, lastCanvas=null, lastURL='', downloads=null;
+
+// ---------- built-in font as data URIs (so exports embed it) ----------
+const toDataURL=b=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(b)});
+async function loadBase(){
+  const parts=[];
+  for(const [sub,range] of [['arabic',AR],['latin',LA]]) for(const wt of [400,700]){
+    const path=`fonts/plex-${sub}-${wt}.woff2`; let src;
+    try{const r=await fetch(path);if(!r.ok)throw 0;src=await toDataURL(await r.blob())}catch(e){src=new URL(path,location.href).href}
+    parts.push(`@font-face{font-family:'IBM Plex Sans Arabic';font-style:normal;font-weight:${wt};font-display:block;src:url("${src}") format("woff2");unicode-range:${range}}`);
+  }
+  baseFontCSS=parts.join('\n');
+}
+
+// ---------- build the preview document ----------
+const userFontCSS=()=>fonts.map(f=>`@font-face{font-family:'${f.family}';src:url("${f.url}") format("${f.fmt}");font-display:block}`).join('\n');
+function buildDoc(){
+  let html=S.html;
+  for(const im of images) html=html.split('asset:'+im.name).join(im.url);
+  const h=S.auto?'auto':S.h+'px';
+  return '<!DOCTYPE html><html><meta charset="utf-8">'+
+    `<style>${baseFontCSS}\n${userFontCSS()}\nhtml,body{margin:0;padding:0}body{width:${S.w}px;height:${h};${S.auto?'min-height:16px;':'overflow:hidden;'}position:relative}</style>`+
+    (S.tw?`<script src="${TW}"><\/script>`:'')+
+    `<script src="${H2I}"><\/script>`+
+    '<body>'+html+'</body></html>';
+}
+const frame=$('frame');
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const raf=()=>new Promise(r=>requestAnimationFrame(()=>r()));
+let buildId=0;
+// Images this page can't load (web URLs, srcset, lazy with no src) break or stall the export.
+// Swap them for a neutral box that keeps their size, so preview and export match.
+const PH='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8" fill="#e8e3e1"/></svg>');
+const okSrc=s=>/^(data:|blob:)/.test(s||'');
+// Inside Claude the page can't load web images at all; standalone (e.g. GitHub Pages) it can.
+const IN_CLAUDE=typeof claude!=='undefined'&&!!claude&&typeof claude.use==='function';
+function neutralize(d){
+  let n=0;
+  for(const im of d.querySelectorAll('img')){
+    im.loading='eager';
+    const src=im.getAttribute('src');
+    if(im.hasAttribute('srcset')&&!okSrc(im.getAttribute('srcset'))){im.removeAttribute('srcset');im.removeAttribute('sizes')}
+    if(!src||!src.trim()) im.src=PH;
+    else if(IN_CLAUDE&&!okSrc(src)){n++;im.src=PH}
+  }
+  for(const s of d.querySelectorAll(IN_CLAUDE?'picture source,video,audio,iframe,object,embed':'picture source,iframe,object,embed')) s.remove();
+  return n;
+}
+function render(){
+  const id=++buildId;
+  $('status').textContent='Updating preview…';
+  frameReady=new Promise(res=>{
+    frame.onload=async()=>{
+      const d=frame.contentDocument;
+      try{await wait(S.tw?120:40);await d.fonts.ready;await raf();await raf()}catch(e){}
+      if(id!==buildId)return res();
+      if(S.auto){S.h=Math.max(16,Math.ceil(d.body.scrollHeight));$('h').value=S.h}
+      const remote=neutralize(d);
+      fit(); $('status').textContent=remote?`Preview ready · ${remote} web image${remote>1?"s":""} replaced with placeholders, upload under Fonts & images`:'Preview ready'; res();
+    };
+  });
+  frame.srcdoc=buildDoc();
+  fit();
+}
+let tmr; const later=()=>{clearTimeout(tmr);tmr=setTimeout(()=>{save();render()},350)};
+
+// ---------- scale the true-size frame to fit the board ----------
+function fit(){
+  const st=$('stage'), avail=st.clientWidth-32, maxH=Math.max(260,Math.min(innerHeight*.62,760));
+  const s=Math.min(1,avail/S.w,maxH/S.h);
+  frame.style.width=S.w+'px'; frame.style.height=S.h+'px'; frame.style.transform=`scale(${s})`;
+  $('fit').style.width=Math.round(S.w*s)+'px'; $('fit').style.height=Math.round(S.h*s)+'px';
+  $('dim').textContent=`${S.w} × ${S.h}${s<1?` · ${Math.round(s*100)}%`:''}`;
+}
+const ro=new ResizeObserver(fit); ro.observe($('stage'));
+
+// ---------- controls ----------
+$('tpl').innerHTML=TEMPLATES.map(t=>`<option value="${t.id}">${t.name}</option>`).join('');
+$('preset').innerHTML=PRESETS.map(p=>`<option value="${p[0]}">${p[1]}${p[2]?` · ${p[2]}×${p[3]}`:''}</option>`).join('');
+function applyTemplate(id){
+  const t=TEMPLATES.find(x=>x.id===id)||TEMPLATES[0];
+  S.tpl=t.id;S.html=t.html;S.tw=t.tw;setPreset(t.preset);syncUI();save();render();
+}
+function setPreset(id){
+  const p=PRESETS.find(x=>x[0]===id); S.preset=id;
+  if(p&&p[2]){S.w=p[2];S.h=p[3];S.auto=false}
+}
+function seg(el,key){
+  const paint=()=>el.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v==String(S[key]))));
+  el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S[key]=key==='scale'?+b.dataset.v:b.dataset.v;paint();syncUI();save()});
+  return paint;
+}
+const paintScale=seg($('scale'),'scale'), paintFmt=seg($('fmt'),'fmt');
+function syncUI(){
+  $('code').value!==S.html&&($('code').value=S.html);
+  $('tpl').value=S.tpl; $('tw').checked=S.tw; $('preset').value=S.preset;
+  $('w').value=S.w; $('h').value=S.h; $('h').disabled=S.auto; $('auto').checked=S.auto;
+  $('q').value=S.q; $('qWrap').hidden=S.fmt==='png'; $('bgw').checked=S.bgw||S.fmt==='jpeg'; $('bgw').disabled=S.fmt==='jpeg';
+  paintScale(); paintFmt();
+}
+$('tpl').addEventListener('change',e=>applyTemplate(e.target.value));
+$('code').addEventListener('input',e=>{S.html=e.target.value;later()});
+$('code').addEventListener('keydown',e=>{
+  if(e.key==='Tab'&&!e.shiftKey){e.preventDefault();document.execCommand('insertText',false,'  ')}
+  if(e.key==='Enter'&&(e.metaKey||e.ctrlKey)){e.preventDefault();exportImage()}
+});
+$('tw').addEventListener('change',e=>{S.tw=e.target.checked;save();render()});
+$('preset').addEventListener('change',e=>{setPreset(e.target.value);syncUI();save();render()});
+for(const k of ['w','h']) $(k).addEventListener('change',e=>{
+  const v=Math.round(+e.target.value); if(!(v>=16)) return syncUI();
+  S[k]=Math.min(k==='w'?4096:8192,v); S.preset='custom'; syncUI(); save(); render();
+});
+$('auto').addEventListener('change',e=>{S.auto=e.target.checked;if(S.auto)S.preset='custom';syncUI();save();render()});
+$('q').addEventListener('change',e=>{S.q=Math.min(100,Math.max(10,+e.target.value||92));syncUI();save()});
+$('bgw').addEventListener('change',e=>{S.bgw=e.target.checked;save()});
+
+// ---------- uploads ----------
+const fmtOf=n=>({woff2:'woff2',woff:'woff',ttf:'truetype',otf:'opentype'})[n.split('.').pop().toLowerCase()]||'woff2';
+function listAssets(){
+  const li=(label,code,kind,i)=>`<li><code>${code}</code><span><button class="ghost" data-copy="${i}" data-kind="${kind}">Copy</button></span></li>`;
+  const esc=s=>s.replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
+  $('assetList').innerHTML=fonts.map((f,i)=>li('',esc(`font-family:'${f.family}'`),'f',i)).join('')+images.map((m,i)=>li('',esc(`src="asset:${m.name}"`),'i',i)).join('');
+}
+$('assetList').addEventListener('click',async e=>{
+  const b=e.target.closest('button[data-copy]'); if(!b) return;
+  const i=+b.dataset.copy, txt=b.dataset.kind==='f'?`font-family:'${fonts[i].family}'`:`asset:${images[i].name}`;
+  try{await navigator.clipboard.writeText(txt);b.textContent='Copied'}catch(err){b.textContent='Copy failed'}
+  setTimeout(()=>b.textContent='Copy',1400);
+});
+$('fontIn').addEventListener('change',async e=>{
+  for(const f of e.target.files){
+    const family=f.name.replace(/\.[^.]+$/,'').replace(/[-_](regular|normal|webfont)$/i,'').replace(/[^\p{L}\p{N} _-]/gu,'').trim()||'Custom';
+    fonts.push({family,fmt:fmtOf(f.name),url:await toDataURL(f)});
+  }
+  e.target.value=''; listAssets(); render();
+});
+$('imgIn').addEventListener('change',async e=>{
+  for(const f of e.target.files) images.push({name:f.name.replace(/[^\w.-]/g,'_'),url:await toDataURL(f)});
+  e.target.value=''; listAssets(); render();
+});
+
+// ---------- export ----------
+const MIME={png:'image/png',jpeg:'image/jpeg',webp:'image/webp'};
+const BLANK='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
+const errText=err=>{
+  if(err&&err.message) return err.message;
+  return 'The browser couldn’t draw this HTML. Usually an image, video or background points to a web address this page can’t load. Upload it under Fonts & images and use src="asset:name".';
+};
+async function exportImage(){
+  const btn=$('exp'); if(btn.disabled) return;
+  btn.disabled=true; $('status').textContent='Rendering…'; $('warn').textContent='';
+  try{
+    await frameReady;
+    const w=frame.contentWindow, d=frame.contentDocument;
+    for(let i=0;i<40&&!w.htmlToImage;i++) await wait(100);
+    if(!w.htmlToImage) throw new Error('The renderer could not load. Check your connection and try again.');
+    await d.fonts.ready;
+    const notes=[];
+    for(const l of d.querySelectorAll('link[rel~="stylesheet"]')){
+      const u=new URL(l.href,location.href);
+      if(u.origin===location.origin){const r=await fetch(u).catch(()=>null);if(!r||!r.ok)notes.push('rel:'+u.pathname);continue}
+      try{await fetch(u,{mode:'cors'})}catch(err){notes.push(u.host)}
+    }
+    if(d.querySelector('img:not([src^="data:"]):not([src^="blob:"])')) notes.push('img');
+    const H=S.auto?Math.max(16,Math.ceil(d.body.scrollHeight)):S.h;
+    const white=S.bgw||S.fmt==='jpeg';
+    const opts={width:S.w,height:H,pixelRatio:S.scale,backgroundColor:white?'#ffffff':undefined,cacheBust:false,imagePlaceholder:BLANK};
+    if(/^((?!chrome|android).)*safari/i.test(navigator.userAgent)) await w.htmlToImage.toCanvas(d.body,opts);
+    const canvas=await w.htmlToImage.toCanvas(d.body,opts);
+    let blob=await new Promise(r=>canvas.toBlob(r,MIME[S.fmt],S.q/100));
+    if(!blob) throw new Error('The browser could not encode the image. Try a smaller size or scale.');
+    lastCanvas=canvas; lastBlob=blob;
+    if(lastURL) URL.revokeObjectURL(lastURL);
+    lastURL=URL.createObjectURL(blob); $('res').src=lastURL;
+    const ext=blob.type.split('/')[1].replace('jpeg','jpg');
+    $('info').textContent=`${canvas.width} × ${canvas.height} · ${ext.toUpperCase()} · ${(blob.size/1024).toFixed(blob.size<102400?1:0)} KB`;
+    $('res').dataset.name=`image-${S.w}x${H}@${S.scale}x.${ext}`;
+    const w2=[];
+    if(S.fmt==='webp'&&blob.type!=='image/webp') w2.push('This browser can’t encode WebP, so the image was saved as PNG.');
+    const rel=notes.filter(n=>n.startsWith('rel:')).map(n=>n.slice(4));
+    if(rel.length) w2.push(`Stylesheets with relative paths (${rel.join(', ')}) don’t exist here, so their styles are missing. Paste their CSS into a <style> tag.`);
+    const hosts=notes.filter(n=>n!=='img'&&!n.startsWith('rel:'));
+    if(hosts.length) w2.push(`Fonts from ${[...new Set(hosts)].join(', ')} couldn’t be embedded here, so the export may use a fallback font. Upload the font file under Fonts & images.`);
+    if(IN_CLAUDE&&notes.includes('img')) w2.push('Images from web addresses can’t load on this page, so they were left blank. Upload them under Fonts & images and use src="asset:name".');
+    $('warn').textContent=w2.join(' ');
+    $('hint').textContent=(downloads||!IN_CLAUDE)?'':'Right-click the image (or long-press on a phone) to save it.';
+    $('out').hidden=false; $('status').textContent='Done';
+  }catch(err){
+    $('status').textContent='Export failed'; $('out').hidden=false; $('warn').textContent=errText(err);console.error(err);
+  }finally{btn.disabled=false}
+}
+$('exp').addEventListener('click',exportImage);
+$('dl').addEventListener('click',async()=>{
+  if(!lastBlob) return;
+  if(!IN_CLAUDE){const a=document.createElement('a');a.href=lastURL;a.download=$('res').dataset.name;document.body.appendChild(a);a.click();a.remove();$('status').textContent='Saved';return}
+  if(!downloads) return;
+  try{await downloads.save({filename:$('res').dataset.name,data:lastBlob});$('status').textContent='Saved'}
+  catch(err){
+    const c=err&&err.code;
+    if(c==='declined') $('status').textContent='Download cancelled';
+    else if(c==='rate_limited') $('status').textContent='Another save is open, try again in a moment';
+    else {$('dl').hidden=true;downloads=null;$('hint').textContent='Right-click the image (or long-press on a phone) to save it.'}
+  }
+});
+$('cp').addEventListener('click',async()=>{
+  try{
+    const png=lastBlob.type==='image/png'?lastBlob:await new Promise(r=>lastCanvas.toBlob(r,'image/png'));
+    await navigator.clipboard.write([new ClipboardItem({'image/png':png})]);
+    $('cp').textContent='Copied';
+  }catch(err){$('cp').textContent='Copy not allowed here'}
+  setTimeout(()=>$('cp').textContent='Copy image',1600);
+});
+
+// ---------- start ----------
+if(!S.html){const t=TEMPLATES[0];S.html=t.html;S.tw=t.tw;S.tpl=t.id}
+syncUI();
+loadBase().then(render);
+if(!IN_CLAUDE) $('dl').hidden=false;
+else {
+  claude.use('downloads').then(d=>{downloads=d;$('dl').hidden=!d;if(d&&!$('out').hidden)$('hint').textContent=''}).catch(()=>{});
+}
+}
+</script>
+</body>
+</html>
